@@ -1,22 +1,35 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: CMPE – Contextual Momentum Prediction Engine API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: predictions
+    description: Match prediction operations
+  - name: teams
+    description: Team data and memory
+  - name: memory
+    description: Walrus memory operations
+  - name: agents
+    description: Multi-agent system operations
+  - name: matches
+    description: Match data operations
+  - name: calibration
+    description: Calibration and weight tracking
+  - name: admin
+    description: Admin operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +37,389 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /predictions:
+    get:
+      operationId: listPredictions
+      tags: [predictions]
+      summary: List all predictions
+      parameters:
+        - name: teamId
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: day
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: limit
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: List of predictions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Prediction"
+    post:
+      operationId: createPrediction
+      tags: [predictions]
+      summary: Generate a new prediction for a match
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PredictionInput"
+      responses:
+        "201":
+          description: Created prediction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prediction"
+
+  /predictions/{id}:
+    get:
+      operationId: getPrediction
+      tags: [predictions]
+      summary: Get prediction by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Prediction detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prediction"
+        "404":
+          description: Not found
+
+  /predictions/{id}/resolve:
+    post:
+      operationId: resolvePrediction
+      tags: [predictions]
+      summary: Resolve prediction with actual result
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PredictionResolution"
+      responses:
+        "200":
+          description: Resolved prediction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prediction"
+
+  /predictions/evolution:
+    get:
+      operationId: getPredictionEvolution
+      tags: [predictions]
+      summary: Get Day 1 vs Day 15 prediction evolution for Memory Center
+      parameters:
+        - name: matchId
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Prediction evolution comparison
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PredictionEvolution"
+
+  /teams:
+    get:
+      operationId: listTeams
+      tags: [teams]
+      summary: List all teams with memory state
+      responses:
+        "200":
+          description: Teams list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Team"
+
+  /teams/{teamId}:
+    get:
+      operationId: getTeam
+      tags: [teams]
+      summary: Get team with full memory snapshot
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Team detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+        "404":
+          description: Not found
+
+  /teams/momentum-rankings:
+    get:
+      operationId: getMomentumRankings
+      tags: [teams]
+      summary: Get teams ranked by momentum score
+      responses:
+        "200":
+          description: Momentum rankings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MomentumRanking"
+
+  /matches:
+    get:
+      operationId: listMatches
+      tags: [matches]
+      summary: List matches (live, upcoming, recent)
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+            enum: [live, upcoming, finished, null]
+        - name: limit
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Matches list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Match"
+
+  /matches/refresh:
+    post:
+      operationId: refreshMatches
+      tags: [matches]
+      summary: Refresh match data from football-data.org
+      responses:
+        "200":
+          description: Refresh result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshResult"
+
+  /memory/layers:
+    get:
+      operationId: listMemoryLayers
+      tags: [memory]
+      summary: List all memory records across all layers
+      parameters:
+        - name: layer
+          in: query
+          schema:
+            type: ["string", "null"]
+            enum: [team, match, meta, knowledge, null]
+        - name: limit
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Memory records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MemoryRecord"
+
+  /memory/stats:
+    get:
+      operationId: getMemoryStats
+      tags: [memory]
+      summary: Memory growth stats and layer breakdown
+      responses:
+        "200":
+          description: Memory stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemoryStats"
+
+  /memory/knowledge:
+    get:
+      operationId: listKnowledge
+      tags: [memory]
+      summary: List learned knowledge beliefs
+      responses:
+        "200":
+          description: Knowledge beliefs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KnowledgeBelief"
+
+  /memory/rebuild:
+    post:
+      operationId: rebuildMemory
+      tags: [memory]
+      summary: Rebuild all memory layers from stored data
+      responses:
+        "200":
+          description: Rebuild result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshResult"
+
+  /agents/status:
+    get:
+      operationId: getAgentsStatus
+      tags: [agents]
+      summary: Get all agent statuses and recent activity
+      responses:
+        "200":
+          description: Agent statuses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AgentStatus"
+
+  /agents/run:
+    post:
+      operationId: runAgentPipeline
+      tags: [agents]
+      summary: Run the full multi-agent pipeline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentRunInput"
+      responses:
+        "200":
+          description: Pipeline result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentRunResult"
+
+  /agents/activity:
+    get:
+      operationId: getAgentActivity
+      tags: [agents]
+      summary: Get recent agent activity log
+      responses:
+        "200":
+          description: Activity feed
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AgentActivity"
+
+  /calibration/weights:
+    get:
+      operationId: getWeights
+      tags: [calibration]
+      summary: Get current prediction weights and their history
+      responses:
+        "200":
+          description: Weights state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeightsState"
+
+  /calibration/accuracy:
+    get:
+      operationId: getPredictionAccuracy
+      tags: [calibration]
+      summary: Get prediction accuracy metrics over time
+      responses:
+        "200":
+          description: Accuracy metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccuracyMetrics"
+
+  /calibration/recalibrate:
+    post:
+      operationId: runRecalibration
+      tags: [calibration]
+      summary: Run the calibration agent to update weights
+      responses:
+        "200":
+          description: Recalibration result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecalibrationResult"
+
+  /admin/walrus-records:
+    get:
+      operationId: listWalrusRecords
+      tags: [admin]
+      summary: List all Walrus memory blob records
+      responses:
+        "200":
+          description: Walrus records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WalrusRecord"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [predictions]
+      summary: Get dashboard summary stats
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +430,504 @@ components:
       required:
         - status
 
+    Prediction:
+      type: object
+      required: [id, matchId, homeTeam, awayTeam, homeWinProb, drawProb, awayWinProb, confidence, tournamentDay, predictedOutcome, narrative, memoriesUsed, signals, createdAt]
+      properties:
+        id:
+          type: integer
+        matchId:
+          type: string
+        homeTeam:
+          type: string
+        homeTeamId:
+          type: string
+        awayTeam:
+          type: string
+        awayTeamId:
+          type: string
+        homeWinProb:
+          type: number
+        drawProb:
+          type: number
+        awayWinProb:
+          type: number
+        confidence:
+          type: number
+        tournamentDay:
+          type: integer
+        predictedOutcome:
+          type: string
+          enum: [HOME_WIN, DRAW, AWAY_WIN]
+        narrative:
+          type: string
+        memoriesUsed:
+          type: integer
+        signals:
+          $ref: "#/components/schemas/PredictionSignals"
+        actualOutcome:
+          type: ["string", "null"]
+          enum: [HOME_WIN, DRAW, AWAY_WIN, null]
+        wasCorrect:
+          type: ["boolean", "null"]
+        resolvedAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    PredictionInput:
+      type: object
+      required: [homeTeamId, awayTeamId, matchId]
+      properties:
+        homeTeamId:
+          type: string
+        awayTeamId:
+          type: string
+        matchId:
+          type: string
+        forceDay:
+          type: ["integer", "null"]
+
+    PredictionResolution:
+      type: object
+      required: [actualOutcome]
+      properties:
+        actualOutcome:
+          type: string
+          enum: [HOME_WIN, DRAW, AWAY_WIN]
+        homeScore:
+          type: ["integer", "null"]
+        awayScore:
+          type: ["integer", "null"]
+
+    PredictionSignals:
+      type: object
+      required: [elo, form, fatigue, momentum, headToHead, knowledge]
+      properties:
+        elo:
+          type: number
+        form:
+          type: number
+        fatigue:
+          type: number
+        momentum:
+          type: number
+        headToHead:
+          type: number
+        knowledge:
+          type: number
+        weights:
+          $ref: "#/components/schemas/SignalWeights"
+
+    SignalWeights:
+      type: object
+      required: [elo, form, fatigue, momentum, headToHead]
+      properties:
+        elo:
+          type: number
+        form:
+          type: number
+        fatigue:
+          type: number
+        momentum:
+          type: number
+        headToHead:
+          type: number
+
+    PredictionEvolution:
+      type: object
+      required: [matchId, homeTeam, awayTeam, day1, day15, weightEvolution, memoryDelta, reasoning]
+      properties:
+        matchId:
+          type: string
+        homeTeam:
+          type: string
+        awayTeam:
+          type: string
+        day1:
+          $ref: "#/components/schemas/EvolutionSnapshot"
+        day15:
+          $ref: "#/components/schemas/EvolutionSnapshot"
+        weightEvolution:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeightSnapshot"
+        memoryDelta:
+          type: integer
+        reasoning:
+          type: string
+
+    EvolutionSnapshot:
+      type: object
+      required: [homeWinProb, drawProb, awayWinProb, confidence, predictedOutcome, memoriesUsed, keyFactors]
+      properties:
+        homeWinProb:
+          type: number
+        drawProb:
+          type: number
+        awayWinProb:
+          type: number
+        confidence:
+          type: number
+        predictedOutcome:
+          type: string
+        memoriesUsed:
+          type: integer
+        keyFactors:
+          type: array
+          items:
+            type: string
+
+    WeightSnapshot:
+      type: object
+      required: [day, weights]
+      properties:
+        day:
+          type: integer
+        weights:
+          $ref: "#/components/schemas/SignalWeights"
+
+    Team:
+      type: object
+      required: [id, name, shortName, flag, elo, form, fatigue, momentum, tacticalTags, memoryCount]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        shortName:
+          type: string
+        flag:
+          type: string
+        elo:
+          type: number
+        form:
+          type: number
+        fatigue:
+          type: number
+        momentum:
+          type: number
+        tacticalTags:
+          type: array
+          items:
+            type: string
+        injuries:
+          type: array
+          items:
+            type: string
+        memoryCount:
+          type: integer
+        lastUpdated:
+          type: ["string", "null"]
+        group:
+          type: ["string", "null"]
+
+    MomentumRanking:
+      type: object
+      required: [rank, teamId, teamName, flag, momentum, trend, recentForm]
+      properties:
+        rank:
+          type: integer
+        teamId:
+          type: string
+        teamName:
+          type: string
+        flag:
+          type: string
+        momentum:
+          type: number
+        trend:
+          type: string
+          enum: [rising, falling, stable]
+        recentForm:
+          type: array
+          items:
+            type: string
+
+    Match:
+      type: object
+      required: [id, homeTeam, awayTeam, status, utcDate]
+      properties:
+        id:
+          type: string
+        homeTeam:
+          type: string
+        homeTeamId:
+          type: string
+        awayTeam:
+          type: string
+        awayTeamId:
+          type: string
+        homeScore:
+          type: ["integer", "null"]
+        awayScore:
+          type: ["integer", "null"]
+        status:
+          type: string
+        utcDate:
+          type: string
+        stage:
+          type: ["string", "null"]
+        group:
+          type: ["string", "null"]
+        hasPrediction:
+          type: boolean
+
+    MemoryRecord:
+      type: object
+      required: [id, layer, entityId, key, data, walrusBlobId, createdAt]
+      properties:
+        id:
+          type: integer
+        layer:
+          type: string
+          enum: [team, match, meta, knowledge]
+        entityId:
+          type: string
+        key:
+          type: string
+        data:
+          type: object
+        walrusBlobId:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: ["string", "null"]
+
+    MemoryStats:
+      type: object
+      required: [total, byLayer, growth, walrusAnchored]
+      properties:
+        total:
+          type: integer
+        byLayer:
+          type: object
+          properties:
+            team:
+              type: integer
+            match:
+              type: integer
+            meta:
+              type: integer
+            knowledge:
+              type: integer
+        growth:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemoryGrowthPoint"
+        walrusAnchored:
+          type: integer
+
+    MemoryGrowthPoint:
+      type: object
+      required: [day, count]
+      properties:
+        day:
+          type: integer
+        count:
+          type: integer
+
+    KnowledgeBelief:
+      type: object
+      required: [id, belief, confidence, entityId, evidenceCount, createdAt]
+      properties:
+        id:
+          type: integer
+        belief:
+          type: string
+        confidence:
+          type: number
+        entityId:
+          type: string
+        evidenceCount:
+          type: integer
+        createdAt:
+          type: string
+
+    AgentStatus:
+      type: object
+      required: [name, type, status, lastRun, totalRuns, successRate]
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [stats, narrative, calibration, prediction]
+        status:
+          type: string
+          enum: [idle, running, error]
+        lastRun:
+          type: ["string", "null"]
+        totalRuns:
+          type: integer
+        successRate:
+          type: number
+        lastOutput:
+          type: ["string", "null"]
+
+    AgentRunInput:
+      type: object
+      properties:
+        matchId:
+          type: string
+        teamIds:
+          type: array
+          items:
+            type: string
+
+    AgentRunResult:
+      type: object
+      required: [success, agentsRun, memoriesCreated, duration]
+      properties:
+        success:
+          type: boolean
+        agentsRun:
+          type: array
+          items:
+            type: string
+        memoriesCreated:
+          type: integer
+        duration:
+          type: number
+        errors:
+          type: array
+          items:
+            type: string
+
+    AgentActivity:
+      type: object
+      required: [id, agentType, action, entityId, summary, createdAt]
+      properties:
+        id:
+          type: integer
+        agentType:
+          type: string
+          enum: [stats, narrative, calibration, prediction]
+        action:
+          type: string
+        entityId:
+          type: string
+        summary:
+          type: string
+        metadata:
+          type: object
+        createdAt:
+          type: string
+
+    WeightsState:
+      type: object
+      required: [current, history, tournamentDay]
+      properties:
+        current:
+          $ref: "#/components/schemas/SignalWeights"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeightSnapshot"
+        tournamentDay:
+          type: integer
+
+    AccuracyMetrics:
+      type: object
+      required: [overall, byDay, totalPredictions, correctPredictions, calibrationScore]
+      properties:
+        overall:
+          type: number
+        byDay:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayAccuracy"
+        totalPredictions:
+          type: integer
+        correctPredictions:
+          type: integer
+        calibrationScore:
+          type: number
+        biasDetected:
+          type: array
+          items:
+            type: string
+
+    DayAccuracy:
+      type: object
+      required: [day, accuracy, predictions]
+      properties:
+        day:
+          type: integer
+        accuracy:
+          type: number
+        predictions:
+          type: integer
+
+    RecalibrationResult:
+      type: object
+      required: [success, previousWeights, newWeights, adjustments, memoriesUpdated]
+      properties:
+        success:
+          type: boolean
+        previousWeights:
+          $ref: "#/components/schemas/SignalWeights"
+        newWeights:
+          $ref: "#/components/schemas/SignalWeights"
+        adjustments:
+          type: array
+          items:
+            type: string
+        memoriesUpdated:
+          type: integer
+
+    RefreshResult:
+      type: object
+      required: [success, message, count]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        count:
+          type: integer
+
+    WalrusRecord:
+      type: object
+      required: [id, blobId, layer, entityId, size, createdAt]
+      properties:
+        id:
+          type: integer
+        blobId:
+          type: string
+        layer:
+          type: string
+        entityId:
+          type: string
+        size:
+          type: integer
+        suiTxDigest:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    DashboardSummary:
+      type: object
+      required: [totalPredictions, accuracy, memoriesStored, activeAgents, upcomingMatches, liveMatches, topMomentumTeam, tournamentDay]
+      properties:
+        totalPredictions:
+          type: integer
+        accuracy:
+          type: number
+        memoriesStored:
+          type: integer
+        activeAgents:
+          type: integer
+        upcomingMatches:
+          type: integer
+        liveMatches:
+          type: integer
+        topMomentumTeam:
+          type: string
+        tournamentDay:
+          type: integer
+        recentActivity:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentActivity"

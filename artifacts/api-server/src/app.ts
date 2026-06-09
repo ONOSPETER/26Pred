@@ -3,6 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { initializeAgentStates } from "./lib/agents";
 
 const app: Express = express();
 
@@ -30,5 +31,8 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
+
+// Initialize agent states on startup (non-blocking)
+initializeAgentStates().catch(err => logger.error({ err }, "Failed to initialize agent states"));
 
 export default app;
