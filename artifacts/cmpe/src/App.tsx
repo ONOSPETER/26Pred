@@ -2,51 +2,42 @@ import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Layout } from "@/components/layout";
-import Dashboard from "@/pages/dashboard";
-import Predictions from "@/pages/predictions";
-import Teams from "@/pages/teams";
-import MemoryCenter from "@/pages/memory";
-import Agents from "@/pages/agents";
-import Calibration from "@/pages/calibration";
-import Admin from "@/pages/admin";
-import NotFound from "@/pages/not-found";
-import { useEffect } from "react";
+import { ThemeProvider } from "@/lib/theme";
+import { AppLayout } from "@/components/app-layout";
+import { HomePage } from "@/pages/home";
+import { ChatPage } from "@/pages/chat";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
+});
 
 function Router() {
   return (
-    <Layout>
+    <AppLayout>
       <Switch>
-        <Route path="/" component={Dashboard} />
-        <Route path="/predictions" component={Predictions} />
-        <Route path="/teams" component={Teams} />
-        <Route path="/memory" component={MemoryCenter} />
-        <Route path="/agents" component={Agents} />
-        <Route path="/calibration" component={Calibration} />
-        <Route path="/admin" component={Admin} />
-        <Route component={NotFound} />
+        <Route path="/" component={HomePage} />
+        <Route path="/tabs/:id" component={ChatPage} />
+        <Route>
+          <div className="flex items-center justify-center h-full text-muted-foreground">
+            Page not found
+          </div>
+        </Route>
       </Switch>
-    </Layout>
+    </AppLayout>
   );
 }
 
-function App() {
-  useEffect(() => {
-    document.documentElement.classList.add("dark");
-  }, []);
-
+export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }
-
-export default App;

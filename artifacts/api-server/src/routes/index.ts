@@ -8,6 +8,7 @@ import agentsRouter from "./agents";
 import calibrationRouter from "./calibration";
 import adminRouter from "./admin";
 import dashboardRouter from "./dashboard";
+import tabsRouter from "./tabs";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(agentsRouter);
 router.use(calibrationRouter);
 router.use(adminRouter);
 router.use(dashboardRouter);
+router.use(tabsRouter);
 
 export default router;
